@@ -217,22 +217,30 @@ class tvSettingsClass():
         Initializes the tvSettings class function.
         """
         self.moduleName    = "tvSettings"
+        self.is_unified = os.getenv("VTS_EXEC_MODE") == "UNIFIED"
         self.testConfigFile     =  dir_path + "/tvSettings_testConfig.yml"
         self.testSuite     = testSuite
 
         # Load configurations for device profile and menu
         self.deviceProfile = ConfigRead( moduleConfigProfileFile , self.moduleName)
-        self.testConfig    = ConfigRead(self.testConfigFile, self.moduleName)
-        self.testConfig.test.execute = os.path.join(targetWorkspace, self.testConfig.test.execute)
-        self.testConfig.test.execute = self.testConfig.test.execute + f" -p {os.path.basename(moduleConfigProfileFile)}"
+        if not self.is_unified:
+            self.testConfig    = ConfigRead(self.testConfigFile, self.moduleName)
+            self.testConfig.test.execute = os.path.join(targetWorkspace, self.testConfig.test.execute)
+            self.testConfig.test.execute = self.testConfig.test.execute + f" -p {os.path.basename(moduleConfigProfileFile)}"
+        else:
+            self.testConfigFile = os.path.join(dir_path, "../../../../../", "host/tests/TestCases/vts_l3_test_setup.yaml")
+            self.testConfig    = ConfigRead(self.testConfigFile, "L3Tests")
+            self.testConfig.test.execute = os.path.join(targetWorkspace, self.testConfig.test.execute) + f" -p {os.path.join(targetWorkspace, os.path.basename(moduleConfigProfileFile))}"
         self.utMenu        = UTSuiteNavigatorClass(self.testConfig, None, session)
         self.testSession   = session
         self.utils         = utBaseUtils()
 
         if copyArtifacts:
-            # Copy bin files to the target
             for artifact in self.testConfig.test.artifacts:
-                filesPath = os.path.join(dir_path, artifact)
+                if self.is_unified:
+                    filesPath = os.path.join(dir_path, "../../", artifact)
+                else:
+                    filesPath = os.path.join(dir_path, artifact)
                 self.utils.rsync(self.testSession, filesPath, targetWorkspace)
 
             # Copy the profile file to the target
