@@ -49,6 +49,7 @@ class tvSettingsHelperClass(utHelperClass):
         self.moduleName = "tvSettings"
         self.rackDevice = "dut"
         self.testsuite  =  "L3 tvSettings"
+        self.is_unified = os.getenv("VTS_EXEC_MODE") == "UNIFIED"
 
         super().__init__(testName, qcId, log)
 
@@ -56,8 +57,8 @@ class tvSettingsHelperClass(utHelperClass):
         self.testSetup = ConfigRead(self.testSetupPath, self.moduleName)
 
         # Open Sessions for player, secondary player and for hal test
-        self.player_session = self.dut.getConsoleSession("ssh_player")
-        self.hal_session = self.dut.getConsoleSession("ssh_hal_test")
+        self.player_session = self.dut.getConsoleSession("ssh_player") if not self.is_unified else self.dut.getConsoleSession("ssh_hal_test_1")
+        self.hal_session = self.dut.getConsoleSession("ssh_hal_test") if not self.is_unified else self.dut.getConsoleSession("ssh_hal_test_0")
 
         deviceTestSetup = self.cpe.get("test")
         socVendor = self.cpe.get("soc_vendor")
@@ -69,10 +70,15 @@ class tvSettingsHelperClass(utHelperClass):
         self.testUserResponse = utUserResponse()
 
         # Get path to device profile file
-        self.moduleConfigProfileFile = os.path.join(dir_path, deviceTestSetup.get("profile"))
-
-        self.targetWorkspace = self.cpe.get("target_directory")
-        self.targetWorkspace = os.path.join(self.targetWorkspace, self.moduleName)
+        if not self.is_unified:
+            self.moduleConfigProfileFile = os.path.join(dir_path, deviceTestSetup.get("profile"))
+            self.targetWorkspace = self.cpe.get("target_directory")
+            self.targetWorkspace = os.path.join(self.targetWorkspace, self.moduleName)
+        else:
+            self.profile_type = self.cpe.get("profile_type")
+            self.moduleConfigProfileFile = os.path.join(dir_path, "../../", deviceTestSetup.get("profile")).replace("{profile_type}", self.profile_type)
+            self.targetWorkspace = self.cpe.get("target_directory")
+            self.targetWorkspace = os.path.join(self.targetWorkspace, self._moduleName)
         self.streamDownloadURL = deviceTestSetup.get("streams_download_url")
 
     def testDownloadAllAssets(self):
@@ -175,6 +181,7 @@ class tvSettingsHelperClass(utHelperClass):
             self.testCleanAllAssets()
 
         # Clean up the tvSettings instance
+        self.testtvSettings.utMenu.stop()
         del self.testtvSettings
 
     def testExceptionCleanUp(self):
